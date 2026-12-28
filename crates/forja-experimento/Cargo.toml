@@ -1,0 +1,12 @@
+[package]
+name = "forja-experimento"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+forja-abi.workspace = true
+forja-nucleo.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,7 @@
+/target/
+/.cache/
+/saida/
+/out/
+*.ckpt
+*.cubin
+*.ptx
