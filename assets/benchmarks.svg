@@ -1,0 +1,315 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 680" width="1200" height="680" role="img" aria-label="Forja measured GPU benchmarks on a single consumer RTX 3060">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0b0f17"/>
+      <stop offset="100%" stop-color="#111827"/>
+    </linearGradient>
+    <linearGradient id="barForja" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#f97316"/>
+      <stop offset="100%" stop-color="#fbbf24"/>
+    </linearGradient>
+    <linearGradient id="barForjaBlue" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#ea580c"/>
+      <stop offset="100%" stop-color="#f59e0b"/>
+    </linearGradient>
+    <linearGradient id="barRef" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#334155"/>
+      <stop offset="100%" stop-color="#475569"/>
+    </linearGradient>
+    <linearGradient id="rewardLine" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#22c55e"/>
+      <stop offset="100%" stop-color="#4ade80"/>
+    </linearGradient>
+    <linearGradient id="rewardFill" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#22c55e" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#22c55e" stop-opacity="0.0"/>
+    </linearGradient>
+    <linearGradient id="mseLine" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#38bdf8"/>
+      <stop offset="100%" stop-color="#60a5fa"/>
+    </linearGradient>
+    <filter id="glow" x="-10%" y="-10%" width="120%" height="120%">
+      <feGaussianBlur stdDeviation="2.5" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+    <style>
+      text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+      .mono { font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace; }
+    </style>
+  </defs>
+
+  <!-- Canvas background -->
+  <rect width="1200" height="680" rx="16" fill="url(#bg)"/>
+  <rect x="0.75" y="0.75" width="1198.5" height="678.5" rx="15.5" fill="none" stroke="#1f2937" stroke-width="1.5"/>
+
+  <!-- Subtle top accent bar -->
+  <rect x="0" y="0" width="1200" height="4" rx="2" fill="url(#barForja)"/>
+
+  <!-- Header -->
+  <g transform="translate(44, 48)">
+    <text x="0" y="0" fill="#f8fafc" font-size="28" font-weight="800" letter-spacing="-0.5">FORJA</text>
+    <text x="98" y="0" fill="#fb923c" font-size="28" font-weight="300">/</text>
+    <text x="116" y="0" fill="#e2e8f0" font-size="22" font-weight="600">Measured GPU Performance Gains</text>
+    <text x="0" y="25" fill="#94a3b8" font-size="13">Single consumer <tspan fill="#e2e8f0" font-weight="600">NVIDIA RTX 3060 (12 GB, 25.5 TFLOP/s FP16)</tspan> &#xB7; Rust 2024 + CUDA/PTX &#xB7; Zero Python &#xB7; CUDA Graphs &#xB7; <tspan fill="#4ade80" font-weight="600">0 bytes spill</tspan></text>
+  </g>
+
+  <!-- Top-right badge cluster -->
+  <g transform="translate(918, 34)">
+    <rect x="0" y="0" width="118" height="32" rx="8" fill="#0f291e" stroke="#166534" stroke-width="1"/>
+    <text x="59" y="20" text-anchor="middle" fill="#4ade80" font-size="11.5" font-weight="700" class="mono">0 B SPILL</text>
+    <rect x="128" y="0" width="110" height="32" rx="8" fill="#172554" stroke="#1d4ed8" stroke-width="1"/>
+    <text x="183" y="20" text-anchor="middle" fill="#93c5fd" font-size="11.5" font-weight="700" class="mono">cos 1.0000</text>
+  </g>
+
+  <!-- ===================================================================== -->
+  <!-- PANEL 1 (Top-Left): Persistent Rollout Throughput vs CPU Baseline     -->
+  <!-- ===================================================================== -->
+  <g transform="translate(44, 102)">
+    <rect width="540" height="248" rx="12" fill="#0f172a" stroke="#1e293b" stroke-width="1"/>
+    <text x="24" y="30" fill="#f1f5f9" font-size="15" font-weight="700">1. Persistent Recurrent Rollout Throughput</text>
+    <text x="24" y="49" fill="#94a3b8" font-size="11.5">GRU H=64 + Actor/Critic + 4&#xD7; Curiosity MLPs (741 kFLOPs/step)</text>
+
+    <!-- Grid lines (0 to 35M/s -> width 320px at x=162..482) -->
+    <g stroke="#1e293b" stroke-width="1" stroke-dasharray="3,3">
+      <line x1="162" y1="74" x2="162" y2="206"/>
+      <line x1="253" y1="74" x2="253" y2="206"/>
+      <line x1="345" y1="74" x2="345" y2="206"/>
+      <line x1="436" y1="74" x2="436" y2="206"/>
+    </g>
+    <g fill="#64748b" font-size="10.5" class="mono" text-anchor="middle">
+      <text x="162" y="222">0</text>
+      <text x="253" y="222">10M/s</text>
+      <text x="345" y="222">20M/s</text>
+      <text x="436" y="222">30M/s</text>
+    </g>
+
+    <!-- Row 1: Forja FP16-prev + FP32-GRU (33.46M/s -> 306px) -->
+    <text x="24" y="96" fill="#f8fafc" font-size="12" font-weight="600">Forja FP16+FP32</text>
+    <text x="24" y="111" fill="#94a3b8" font-size="10.5">RTX 3060 &#xB7; 24.79 TF</text>
+    <rect x="162" y="84" width="306" height="28" rx="6" fill="url(#barForja)"/>
+    <text x="476" y="102" fill="#fbbf24" font-size="12.5" font-weight="800" class="mono">33.46M/s</text>
+    <rect x="170" y="89" width="56" height="18" rx="4" fill="#0b0f17" fill-opacity="0.55"/>
+    <text x="198" y="102" text-anchor="middle" fill="#fef3c7" font-size="10.5" font-weight="700" class="mono">185.9&#xD7;</text>
+
+    <!-- Row 2: Forja BF16-FP32acc (23.73M/s -> 217px) -->
+    <text x="24" y="144" fill="#e2e8f0" font-size="12" font-weight="600">Forja BF16-FP32acc</text>
+    <text x="24" y="159" fill="#94a3b8" font-size="10.5">RTX 3060 &#xB7; 17.59 TF</text>
+    <rect x="162" y="132" width="217" height="28" rx="6" fill="url(#barForjaBlue)"/>
+    <text x="387" y="150" fill="#fdba74" font-size="12.5" font-weight="700" class="mono">23.73M/s</text>
+    <rect x="170" y="137" width="56" height="18" rx="4" fill="#0b0f17" fill-opacity="0.55"/>
+    <text x="198" y="150" text-anchor="middle" fill="#ffedd5" font-size="10.5" font-weight="700" class="mono">131.9&#xD7;</text>
+
+    <!-- Row 3: CPU Baseline (0.18M/s -> 4px min visible) -->
+    <text x="24" y="191" fill="#94a3b8" font-size="12" font-weight="500">CPU Baseline</text>
+    <text x="24" y="206" fill="#64748b" font-size="10.5">~14.6 min / 157.3M</text>
+    <rect x="162" y="179" width="4" height="26" rx="2" fill="#475569"/>
+    <text x="174" y="196" fill="#94a3b8" font-size="11.5" font-weight="600" class="mono">0.18M/s (1.0&#xD7;)</text>
+
+    <!-- Mini footnote -->
+    <text x="24" y="238" fill="#64748b" font-size="10">157.3M steps completed in <tspan fill="#e2e8f0" font-weight="600">4.70 s</tspan> on RTX 3060 vs ~14.6 min on CPU (cosine parity vs FP32: 1.000000).</text>
+  </g>
+
+  <!-- ===================================================================== -->
+  <!-- PANEL 2 (Top-Right): Matched-FLOP RL Training vs Published Refs       -->
+  <!-- ===================================================================== -->
+  <g transform="translate(616, 102)">
+    <rect width="540" height="248" rx="12" fill="#0f172a" stroke="#1e293b" stroke-width="1"/>
+    <text x="24" y="30" fill="#f1f5f9" font-size="15" font-weight="700">2. End-to-End RL Training (RTX 3060 vs Higher-Tier GPUs)</text>
+    <text x="24" y="49" fill="#94a3b8" font-size="11.5">Measured raw ratios (no scaling) &#xB7; Full GAE + Tensor Core backward + AdamW</text>
+
+    <!-- Axis at x=190 (1.0x reference line at x=280 -> 90px per 1.0x up to 3.5x = 315px) -->
+    <line x1="190" y1="68" x2="190" y2="210" stroke="#334155" stroke-width="1"/>
+    <line x1="280" y1="68" x2="280" y2="210" stroke="#64748b" stroke-width="1.5" stroke-dasharray="4,3"/>
+    <text x="280" y="224" text-anchor="middle" fill="#94a3b8" font-size="10" class="mono">1.0&#xD7; (ref)</text>
+    <line x1="370" y1="68" x2="370" y2="210" stroke="#1e293b" stroke-width="1" stroke-dasharray="3,3"/>
+    <text x="370" y="224" text-anchor="middle" fill="#64748b" font-size="10" class="mono">2.0&#xD7;</text>
+    <line x1="460" y1="68" x2="460" y2="210" stroke="#1e293b" stroke-width="1" stroke-dasharray="3,3"/>
+    <text x="460" y="224" text-anchor="middle" fill="#64748b" font-size="10" class="mono">3.0&#xD7;</text>
+
+    <!-- Row A: MinAtar PPO (3.16x -> 284px) -->
+    <text x="24" y="88" fill="#f8fafc" font-size="11.5" font-weight="600">MinAtar PPO (4 ep)</text>
+    <text x="24" y="101" fill="#64748b" font-size="10">vs PureJaxRL &#xB7; A100 80GB</text>
+    <rect x="190" y="76" width="284" height="22" rx="5" fill="url(#barForja)"/>
+    <text x="481" y="91" fill="#fbbf24" font-size="11.5" font-weight="800" class="mono">3.16&#xD7;</text>
+    <text x="197" y="91" fill="#0b0f17" font-size="9.5" font-weight="700" class="mono">15.8M vs 5.0M/s</text>
+
+    <!-- Row B: PuffeRL 2.0 (2.13x -> 192px) -->
+    <text x="24" y="124" fill="#f8fafc" font-size="11.5" font-weight="600">PuffeRL 150k (GRU)</text>
+    <text x="24" y="137" fill="#64748b" font-size="10">vs PuffeRL 2.0 &#xB7; RTX 4090</text>
+    <rect x="190" y="112" width="192" height="22" rx="5" fill="url(#barForjaBlue)"/>
+    <text x="389" y="127" fill="#fdba74" font-size="11.5" font-weight="800" class="mono">2.13&#xD7;</text>
+    <text x="197" y="127" fill="#0b0f17" font-size="9.5" font-weight="700" class="mono">2.55M vs 1.2M/s</text>
+
+    <!-- Row C: Craftax-Classic (1.41x -> 127px) -->
+    <text x="24" y="160" fill="#f8fafc" font-size="11.5" font-weight="600">Craftax-Classic (4&#xD7;512)</text>
+    <text x="24" y="173" fill="#64748b" font-size="10">vs PureJaxRL &#xB7; RTX 4090</text>
+    <rect x="190" y="148" width="127" height="22" rx="5" fill="url(#barForja)"/>
+    <text x="324" y="163" fill="#fbbf24" font-size="11.5" font-weight="800" class="mono">1.41&#xD7;</text>
+    <text x="197" y="163" fill="#0b0f17" font-size="9.5" font-weight="700" class="mono">462k vs 327k/s</text>
+
+    <!-- Row D: PuffeRL 3.0 on RTX 5090 (0.85x -> 76.5px) -->
+    <text x="24" y="196" fill="#cbd5e1" font-size="11.5" font-weight="600">PuffeRL 150k (GRU)</text>
+    <text x="24" y="209" fill="#64748b" font-size="10">vs PuffeRL 3.0 &#xB7; RTX 5090</text>
+    <rect x="190" y="184" width="76.5" height="22" rx="5" fill="url(#barRef)"/>
+    <text x="292" y="199" fill="#cbd5e1" font-size="11.5" font-weight="700" class="mono">0.85&#xD7;</text>
+    <text x="336" y="199" fill="#64748b" font-size="10" class="mono">(2.55M vs 3.0M/s)</text>
+
+    <text x="24" y="238" fill="#64748b" font-size="10">Raw unnormalized ratios: <tspan fill="#e2e8f0" font-weight="600">RTX 3060 (25.5 TF)</tspan> vs RTX 4090 (165 TF), A100 (312 TF) &amp; RTX 5090 (209 TF).</text>
+  </g>
+
+  <!-- ===================================================================== -->
+  <!-- PANEL 3 (Bottom-Left): End-to-End Real Learning Curve (treinar)       -->
+  <!-- ===================================================================== -->
+  <g transform="translate(44, 374)">
+    <rect width="700" height="246" rx="12" fill="#0f172a" stroke="#1e293b" stroke-width="1"/>
+    <text x="24" y="30" fill="#f1f5f9" font-size="15" font-weight="700">3. Real End-to-End GPU Learning Curve (<tspan class="mono" font-size="13.5" fill="#fb923c">forja --treinar</tspan>)</text>
+    <text x="24" y="49" fill="#94a3b8" font-size="11.5">120 PPO updates &#xD7; 4,096 envs &#xD7; T=16 = <tspan fill="#e2e8f0" font-weight="600">7.86M steps in 3.37 s (2.33M steps/s avg)</tspan></text>
+
+    <!-- Legend -->
+    <g transform="translate(480, 22)" font-size="11">
+      <line x1="0" y1="6" x2="18" y2="6" stroke="#4ade80" stroke-width="3" stroke-linecap="round"/>
+      <text x="24" y="10" fill="#4ade80" font-weight="600">Reward/step</text>
+      <line x1="112" y1="6" x2="130" y2="6" stroke="#38bdf8" stroke-width="2.5" stroke-dasharray="5,3" stroke-linecap="round"/>
+      <text x="136" y="10" fill="#38bdf8" font-weight="600">Curiosity MSE</text>
+    </g>
+
+    <!-- Plot area: x = 68..636 (w=568), y = 74..198 (h=124) -->
+    <!-- Horizontal grid -->
+    <g stroke="#1e293b" stroke-width="1">
+      <line x1="68" y1="74" x2="636" y2="74"/>
+      <line x1="68" y1="105" x2="636" y2="105"/>
+      <line x1="68" y1="136" x2="636" y2="136"/>
+      <line x1="68" y1="167" x2="636" y2="167"/>
+      <line x1="68" y1="198" x2="636" y2="198"/>
+    </g>
+
+    <!-- Left Y-axis (Reward: 0.00 to 0.25) -->
+    <g fill="#4ade80" font-size="10" class="mono" text-anchor="end">
+      <text x="60" y="78">+0.25</text>
+      <text x="60" y="109">+0.19</text>
+      <text x="60" y="140">+0.13</text>
+      <text x="60" y="171">+0.06</text>
+      <text x="60" y="202">0.00</text>
+    </g>
+
+    <!-- Right Y-axis (Curiosity MSE: 0.000 to 0.020) -->
+    <g fill="#38bdf8" font-size="10" class="mono" text-anchor="start">
+      <text x="644" y="78">0.020</text>
+      <text x="644" y="109">0.015</text>
+      <text x="644" y="140">0.010</text>
+      <text x="644" y="171">0.005</text>
+      <text x="644" y="202">0.000</text>
+    </g>
+
+    <!-- X-axis labels (upd 1, 20, 40, 60, 80, 100, 120) -->
+    <g fill="#64748b" font-size="10" class="mono" text-anchor="middle">
+      <text x="68" y="216">upd 1</text>
+      <text x="159" y="216">20</text>
+      <text x="254" y="216">40</text>
+      <text x="350" y="216">60</text>
+      <text x="445" y="216">80</text>
+      <text x="541" y="216">100</text>
+      <text x="636" y="216">upd 120</text>
+    </g>
+
+    <!-- Reward area fill (exact measured points mapped from 0..0.25 -> y=198..74)
+         x(u) = 68 + (u-1)/119 * 568
+         y_r(r) = 198 - (r/0.25)*124
+         u=1:   r=0.0012 -> (68, 197.4)
+         u=10:  r=0.1585 -> (111, 119.4)
+         u=20:  r=0.2014 -> (159, 98.1)
+         u=30:  r=0.2235 -> (206, 87.1)
+         u=40:  r=0.2325 -> (254, 82.7)
+         u=50:  r=0.2381 -> (302, 79.9)
+         u=60:  r=0.2388 -> (350, 79.6)
+         u=70:  r=0.2402 -> (397, 78.9)
+         u=80:  r=0.2400 -> (445, 79.0)
+         u=90:  r=0.2416 -> (493, 78.2)
+         u=100: r=0.2412 -> (541, 78.4)
+         u=110: r=0.2425 -> (588, 77.7)
+         u=120: r=0.2441 -> (636, 76.9) -->
+    <polygon points="68,198 68,197.4 111,119.4 159,98.1 206,87.1 254,82.7 302,79.9 350,79.6 397,78.9 445,79.0 493,78.2 541,78.4 588,77.7 636,76.9 636,198" fill="url(#rewardFill)"/>
+    <polyline fill="none" stroke="url(#rewardLine)" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" filter="url(#glow)"
+              points="68,197.4 111,119.4 159,98.1 206,87.1 254,82.7 302,79.9 350,79.6 397,78.9 445,79.0 493,78.2 541,78.4 588,77.7 636,76.9"/>
+
+    <!-- Curiosity MSE curve (0..0.020 -> y=198..74)
+         y_m(m) = 198 - (m/0.020)*124
+         u=1:   m=0.01758 -> (68, 89.0)
+         u=10:  m=0.01130 -> (111, 127.9)
+         u=20:  m=0.00432 -> (159, 171.2)
+         u=30:  m=0.00293 -> (206, 179.8)
+         u=40:  m=0.00560 -> (254, 163.3)
+         u=50:  m=0.00236 -> (302, 183.4)
+         u=60:  m=0.00215 -> (350, 184.7)
+         u=70:  m=0.00211 -> (397, 184.9)
+         u=80:  m=0.00203 -> (445, 185.4)
+         u=90:  m=0.00201 -> (493, 185.5)
+         u=100: m=0.00194 -> (541, 186.0)
+         u=110: m=0.00184 -> (588, 186.6)
+         u=120: m=0.00186 -> (636, 186.5) -->
+    <polyline fill="none" stroke="url(#mseLine)" stroke-width="2.5" stroke-dasharray="6,4" stroke-linejoin="round" stroke-linecap="round"
+              points="68,89.0 111,127.9 159,171.2 206,179.8 254,163.3 302,183.4 350,184.7 397,184.9 445,185.4 493,185.5 541,186.0 588,186.6 636,186.5"/>
+
+    <!-- Endpoints -->
+    <circle cx="68" cy="197.4" r="3.5" fill="#4ade80"/>
+    <circle cx="636" cy="76.9" r="4.5" fill="#4ade80" stroke="#0f172a" stroke-width="1.5"/>
+    <circle cx="68" cy="89.0" r="3.5" fill="#38bdf8"/>
+    <circle cx="636" cy="186.5" r="4" fill="#38bdf8" stroke="#0f172a" stroke-width="1.5"/>
+
+    <!-- Callout pills -->
+    <rect x="528" y="84" width="102" height="20" rx="5" fill="#0f291e" stroke="#166534"/>
+    <text x="579" y="98" text-anchor="middle" fill="#4ade80" font-size="10.5" font-weight="700" class="mono">+0.2441 (162&#xD7;)</text>
+
+    <rect x="512" y="160" width="118" height="20" rx="5" fill="#0c243a" stroke="#0369a1"/>
+    <text x="571" y="174" text-anchor="middle" fill="#7dd3fc" font-size="10.5" font-weight="700" class="mono">0.00186 (-9.5&#xD7;)</text>
+
+    <text x="24" y="236" fill="#64748b" font-size="10">Entropy converged cleanly <tspan fill="#cbd5e1" font-weight="600">2.708 &#x2192; 1.287</tspan> &#xB7; Final KL <tspan fill="#cbd5e1" font-weight="600">0.00093</tspan> &#xB7; FP32 GRU gates, GAE, PPO &amp; AdamW master weights.</text>
+  </g>
+
+  <!-- ===================================================================== -->
+  <!-- PANEL 4 (Bottom-Right): Key Verified Engineering KPIs                 -->
+  <!-- ===================================================================== -->
+  <g transform="translate(768, 374)">
+    <rect width="388" height="246" rx="12" fill="#0f172a" stroke="#1e293b" stroke-width="1"/>
+    <text x="22" y="30" fill="#f1f5f9" font-size="15" font-weight="700">4. Verified Hardware &amp; Quality Gates</text>
+    <text x="22" y="49" fill="#94a3b8" font-size="11.5">Hard invariants enforced on every run</text>
+
+    <!-- 2x2 KPI cards -->
+    <g transform="translate(22, 66)">
+      <rect width="166" height="72" rx="8" fill="#111827" stroke="#1e293b"/>
+      <text x="14" y="26" fill="#94a3b8" font-size="10.5" font-weight="600">CRAFTAX PEAK UTIL</text>
+      <text x="14" y="53" fill="#fbbf24" font-size="24" font-weight="800" class="mono">64.3%</text>
+      <text x="108" y="52" fill="#64748b" font-size="10.5" class="mono">16.4 TF</text>
+    </g>
+
+    <g transform="translate(200, 66)">
+      <rect width="166" height="72" rx="8" fill="#111827" stroke="#1e293b"/>
+      <text x="14" y="26" fill="#94a3b8" font-size="10.5" font-weight="600">ROLLOUT SPEEDUP</text>
+      <text x="14" y="53" fill="#fb923c" font-size="24" font-weight="800" class="mono">185.9&#xD7;</text>
+      <text x="114" y="52" fill="#64748b" font-size="10.5" class="mono">vs CPU</text>
+    </g>
+
+    <g transform="translate(22, 150)">
+      <rect width="166" height="72" rx="8" fill="#111827" stroke="#1e293b"/>
+      <text x="14" y="26" fill="#94a3b8" font-size="10.5" font-weight="600">GRADCHECK COSINE</text>
+      <text x="14" y="53" fill="#60a5fa" font-size="24" font-weight="800" class="mono">1.0000</text>
+      <text x="118" y="52" fill="#64748b" font-size="10.5" class="mono">FP32 fd</text>
+    </g>
+
+    <g transform="translate(200, 150)">
+      <rect width="166" height="72" rx="8" fill="#111827" stroke="#1e293b"/>
+      <text x="14" y="26" fill="#94a3b8" font-size="10.5" font-weight="600">REGISTER SPILL</text>
+      <text x="14" y="53" fill="#4ade80" font-size="24" font-weight="800" class="mono">0 bytes</text>
+      <text x="118" y="52" fill="#64748b" font-size="10.5" class="mono">ptxas</text>
+    </g>
+  </g>
+
+  <!-- Footer -->
+  <g transform="translate(44, 650)" fill="#64748b" font-size="10.5">
+    <text x="0" y="0">All values shown are directly measured on RTX 3060 (no theoretical same-GPU projections) &#xB7; Full methodology &amp; simplified microbenches separated in <tspan fill="#94a3b8" class="mono">BENCHMARKS.md</tspan></text>
+    <text x="1112" y="0" text-anchor="end" fill="#94a3b8" class="mono">github.com/Chummy26/forja</text>
+  </g>
+</svg>

@@ -10,6 +10,10 @@
 
 **Forja** is an open-source, VRAM-resident simulation and RL training engine for NVIDIA GPUs built in **Rust 2024** and **custom CUDA C++20 / inline PTX** (compiled at runtime via NVRTC, with zero Python, zero PyTorch, and zero cuBLAS in persistent rollouts). It fuses environment stepping, recurrent neural inference (`GRU`), trajectory recording, FP32 GAE, Tensor Core TBPTT/PPO backward passes, curiosity ensembles, and `AdamW FP32` optimization inside CUDA Graphs—sustaining **64%+ of hardware Tensor Core peak on a single consumer RTX 3060 with `0 bytes` of register spilling**.
 
+<p align="center">
+  <img src="assets/benchmarks.svg" alt="Forja measured GPU performance gains on a single consumer NVIDIA RTX 3060 (12 GB, 25.5 TFLOP/s)" width="100%" />
+</p>
+
 ---
 
 ## Headline Measured Results (Single Consumer RTX 3060, 12 GB, 25.5 TFLOP/s)

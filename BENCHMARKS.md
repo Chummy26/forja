@@ -1,5 +1,9 @@
 # Forja Benchmarks & Methodology
 
+<p align="center">
+  <img src="assets/benchmarks.svg" alt="Forja measured GPU performance gains on a single consumer NVIDIA RTX 3060 (12 GB, 25.5 TFLOP/s)" width="100%" />
+</p>
+
 All local measurements below were captured directly on a single consumer **NVIDIA GeForce RTX 3060 (12 GB GDDR6, `sm_86`, 28 SMs, 25.5 TFLOP/s FP16-FP32acc peak, 360 GB/s memory bandwidth, 2.2 MiB L2, Driver 13.5, NVRTC 12.6)** using hardware **CUDA Events** inside **CUDA Graphs**.
 
 Every production kernel passed:
