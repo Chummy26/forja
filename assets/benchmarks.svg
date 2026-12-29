@@ -1,72 +1,50 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 440" width="960" height="440" role="img" aria-label="Forja measured speedup multipliers on a single RTX 3060">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 300" width="820" height="300" role="img" aria-label="Forja speedup multipliers">
   <defs>
-    <linearGradient id="accent" x1="0%" y1="0%" x2="100%" y2="0%">
+    <linearGradient id="g" x1="0%" y1="0%" x2="100%" y2="0%">
       <stop offset="0%" stop-color="#f97316"/>
       <stop offset="100%" stop-color="#fbbf24"/>
     </linearGradient>
     <style>
       text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-      .mono { font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace; }
+      .m { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
     </style>
   </defs>
 
-  <!-- Background -->
-  <rect width="960" height="440" rx="14" fill="#0d1117" stroke="#21262d" stroke-width="1"/>
+  <rect width="820" height="300" rx="12" fill="#0d1117" stroke="#21262d"/>
 
-  <!-- Header -->
-  <text x="44" y="50" fill="#f0f6fc" font-size="22" font-weight="700" letter-spacing="-0.4">Forja <tspan fill="#6e7681" font-weight="400">—</tspan> Measured Speedup (RTX 3060)</text>
-  <text x="916" y="50" text-anchor="end" fill="#7d8590" font-size="12" class="mono">0 B spill · raw ratios</text>
+  <!-- vs CPU (scale 0..200x -> 440px at x=240..680) -->
+  <text x="36" y="61" fill="#e6edf3" font-size="14" font-weight="600">CPU</text>
+  <rect x="240" y="46" width="440" height="22" rx="4" fill="#161b22"/>
+  <rect x="240" y="46" width="409" height="22" rx="4" fill="url(#g)"/>
+  <text x="784" y="63" text-anchor="end" fill="#fbbf24" font-size="20" font-weight="800" class="m">185.9&#xD7;</text>
 
-  <!-- Divider -->
-  <line x1="44" y1="68" x2="916" y2="68" stroke="#21262d" stroke-width="1"/>
+  <line x1="36" y1="88" x2="784" y2="88" stroke="#21262d"/>
 
-  <!-- Group 1: vs CPU -->
-  <text x="44" y="102" fill="#7d8590" font-size="11" font-weight="600" letter-spacing="0.8">VS CPU BASELINE</text>
+  <!-- vs GPUs (scale 0..3.5x -> 440px at x=240..680, 1.0x = x=366) -->
+  <line x1="366" y1="104" x2="366" y2="262" stroke="#30363d" stroke-dasharray="4,4"/>
+  <text x="366" y="279" text-anchor="middle" fill="#6e7681" font-size="10" class="m">1&#xD7;</text>
 
-  <text x="44" y="136" fill="#e6edf3" font-size="14" font-weight="600">Persistent Rollout</text>
-  <text x="44" y="153" fill="#7d8590" font-size="11.5">GRU H=64 + 4&#xD7; MLP</text>
+  <!-- MinAtar / A100: 3.16x -> 397px -->
+  <text x="36" y="131" fill="#e6edf3" font-size="13.5" font-weight="600">MinAtar <tspan fill="#6e7681" font-weight="400">vs A100</tspan></text>
+  <rect x="240" y="116" width="440" height="20" rx="4" fill="#161b22"/>
+  <rect x="240" y="116" width="397" height="20" rx="4" fill="url(#g)"/>
+  <text x="784" y="132" text-anchor="end" fill="#fbbf24" font-size="18" font-weight="800" class="m">3.16&#xD7;</text>
 
-  <!-- Scale: 0..200x across x=290..800 (510px) -> 185.9x = 474px -->
-  <rect x="290" y="124" width="510" height="24" rx="5" fill="#161b22"/>
-  <rect x="290" y="124" width="474" height="24" rx="5" fill="url(#accent)"/>
-  <text x="916" y="142" text-anchor="end" fill="#fbbf24" font-size="22" font-weight="800" class="mono">185.9&#xD7;</text>
+  <!-- PuffeRL 2.0 / 4090: 2.13x -> 268px -->
+  <text x="36" y="171" fill="#e6edf3" font-size="13.5" font-weight="600">PuffeRL <tspan fill="#6e7681" font-weight="400">vs 4090</tspan></text>
+  <rect x="240" y="156" width="440" height="20" rx="4" fill="#161b22"/>
+  <rect x="240" y="156" width="268" height="20" rx="4" fill="url(#g)"/>
+  <text x="784" y="172" text-anchor="end" fill="#fbbf24" font-size="18" font-weight="800" class="m">2.13&#xD7;</text>
 
-  <!-- Divider -->
-  <line x1="44" y1="184" x2="916" y2="184" stroke="#21262d" stroke-width="1"/>
+  <!-- Craftax / 4090: 1.41x -> 177px -->
+  <text x="36" y="211" fill="#e6edf3" font-size="13.5" font-weight="600">Craftax <tspan fill="#6e7681" font-weight="400">vs 4090</tspan></text>
+  <rect x="240" y="196" width="440" height="20" rx="4" fill="#161b22"/>
+  <rect x="240" y="196" width="177" height="20" rx="4" fill="url(#g)"/>
+  <text x="784" y="212" text-anchor="end" fill="#fbbf24" font-size="18" font-weight="800" class="m">1.41&#xD7;</text>
 
-  <!-- Group 2: RTX 3060 vs Higher-Tier GPUs -->
-  <text x="44" y="216" fill="#7d8590" font-size="11" font-weight="600" letter-spacing="0.8">RL TRAINING &#xB7; RTX 3060 VS PUBLISHED GPU BASELINES</text>
-
-  <!-- Scale: 0..3.5x across x=290..800 (510px => 145.71px per 1.0x) -->
-  <!-- 1.0x dashed reference line at x = 290 + 145.7 = 435.7 -->
-  <line x1="436" y1="230" x2="436" y2="394" stroke="#484f58" stroke-width="1" stroke-dasharray="4,4"/>
-  <text x="436" y="412" text-anchor="middle" fill="#6e7681" font-size="10.5" class="mono">1.0&#xD7;</text>
-
-  <!-- Row 1: MinAtar PPO vs A100 80GB (3.16x -> 460px) -->
-  <text x="44" y="252" fill="#e6edf3" font-size="13.5" font-weight="600">MinAtar PPO</text>
-  <text x="274" y="252" text-anchor="end" fill="#7d8590" font-size="11.5">vs A100 80GB</text>
-  <rect x="290" y="236" width="510" height="22" rx="4" fill="#161b22"/>
-  <rect x="290" y="236" width="460" height="22" rx="4" fill="url(#accent)"/>
-  <text x="916" y="253" text-anchor="end" fill="#fbbf24" font-size="18" font-weight="800" class="mono">3.16&#xD7;</text>
-
-  <!-- Row 2: PuffeRL 150k vs PuffeRL 2.0 RTX 4090 (2.13x -> 310px) -->
-  <text x="44" y="294" fill="#e6edf3" font-size="13.5" font-weight="600">PuffeRL 150k GRU</text>
-  <text x="274" y="294" text-anchor="end" fill="#7d8590" font-size="11.5">vs RTX 4090</text>
-  <rect x="290" y="278" width="510" height="22" rx="4" fill="#161b22"/>
-  <rect x="290" y="278" width="310" height="22" rx="4" fill="url(#accent)"/>
-  <text x="916" y="295" text-anchor="end" fill="#fbbf24" font-size="18" font-weight="800" class="mono">2.13&#xD7;</text>
-
-  <!-- Row 3: Craftax-Classic vs RTX 4090 (1.41x -> 205px) -->
-  <text x="44" y="336" fill="#e6edf3" font-size="13.5" font-weight="600">Craftax-Classic</text>
-  <text x="274" y="336" text-anchor="end" fill="#7d8590" font-size="11.5">vs RTX 4090</text>
-  <rect x="290" y="320" width="510" height="22" rx="4" fill="#161b22"/>
-  <rect x="290" y="320" width="205" height="22" rx="4" fill="url(#accent)"/>
-  <text x="916" y="337" text-anchor="end" fill="#fbbf24" font-size="18" font-weight="800" class="mono">1.41&#xD7;</text>
-
-  <!-- Row 4: PuffeRL 150k vs PuffeRL 3.0 RTX 5090 (0.85x -> 124px) -->
-  <text x="44" y="378" fill="#8b949e" font-size="13.5" font-weight="500">PuffeRL 150k GRU</text>
-  <text x="274" y="378" text-anchor="end" fill="#6e7681" font-size="11.5">vs RTX 5090</text>
-  <rect x="290" y="362" width="510" height="22" rx="4" fill="#161b22"/>
-  <rect x="290" y="362" width="124" height="22" rx="4" fill="#484f58"/>
-  <text x="916" y="379" text-anchor="end" fill="#8b949e" font-size="18" font-weight="700" class="mono">0.85&#xD7;</text>
+  <!-- PuffeRL 3.0 / 5090: 0.85x -> 107px -->
+  <text x="36" y="251" fill="#8b949e" font-size="13.5" font-weight="500">PuffeRL <tspan fill="#484f58" font-weight="400">vs 5090</tspan></text>
+  <rect x="240" y="236" width="440" height="20" rx="4" fill="#161b22"/>
+  <rect x="240" y="236" width="107" height="20" rx="4" fill="#484f58"/>
+  <text x="784" y="252" text-anchor="end" fill="#8b949e" font-size="18" font-weight="700" class="m">0.85&#xD7;</text>
 </svg>
