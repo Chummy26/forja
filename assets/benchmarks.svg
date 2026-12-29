@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 300" width="820" height="300" role="img" aria-label="Forja speedup multipliers">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 340" width="820" height="340" role="img" aria-label="Forja measured speedup multipliers on RTX 3060">
   <defs>
     <linearGradient id="g" x1="0%" y1="0%" x2="100%" y2="0%">
       <stop offset="0%" stop-color="#f97316"/>
@@ -10,7 +10,7 @@
     </style>
   </defs>
 
-  <rect width="820" height="300" rx="12" fill="#0d1117" stroke="#21262d"/>
+  <rect width="820" height="340" rx="12" fill="#0d1117" stroke="#21262d"/>
 
   <!-- vs CPU (scale 0..200x -> 440px at x=240..680) -->
   <text x="36" y="61" fill="#e6edf3" font-size="14" font-weight="600">CPU</text>
@@ -21,8 +21,8 @@
   <line x1="36" y1="88" x2="784" y2="88" stroke="#21262d"/>
 
   <!-- vs GPUs (scale 0..3.5x -> 440px at x=240..680, 1.0x = x=366) -->
-  <line x1="366" y1="104" x2="366" y2="262" stroke="#30363d" stroke-dasharray="4,4"/>
-  <text x="366" y="279" text-anchor="middle" fill="#6e7681" font-size="10" class="m">1&#xD7;</text>
+  <line x1="366" y1="104" x2="366" y2="302" stroke="#30363d" stroke-dasharray="4,4"/>
+  <text x="366" y="319" text-anchor="middle" fill="#6e7681" font-size="10" class="m">1&#xD7;</text>
 
   <!-- MinAtar / A100: 3.16x -> 397px -->
   <text x="36" y="131" fill="#e6edf3" font-size="13.5" font-weight="600">MinAtar <tspan fill="#6e7681" font-weight="400">vs A100</tspan></text>
@@ -36,15 +36,21 @@
   <rect x="240" y="156" width="268" height="20" rx="4" fill="url(#g)"/>
   <text x="784" y="172" text-anchor="end" fill="#fbbf24" font-size="18" font-weight="800" class="m">2.13&#xD7;</text>
 
-  <!-- Craftax / 4090: 1.41x -> 177px -->
-  <text x="36" y="211" fill="#e6edf3" font-size="13.5" font-weight="600">Craftax <tspan fill="#6e7681" font-weight="400">vs 4090</tspan></text>
+  <!-- Ocean Breakout / 5090: 1.41x -> 177px -->
+  <text x="36" y="211" fill="#e6edf3" font-size="13.5" font-weight="600">Breakout <tspan fill="#6e7681" font-weight="400">vs 5090</tspan></text>
   <rect x="240" y="196" width="440" height="20" rx="4" fill="#161b22"/>
   <rect x="240" y="196" width="177" height="20" rx="4" fill="url(#g)"/>
   <text x="784" y="212" text-anchor="end" fill="#fbbf24" font-size="18" font-weight="800" class="m">1.41&#xD7;</text>
 
-  <!-- PuffeRL 3.0 / 5090: 0.85x -> 107px -->
-  <text x="36" y="251" fill="#8b949e" font-size="13.5" font-weight="500">PuffeRL <tspan fill="#484f58" font-weight="400">vs 5090</tspan></text>
+  <!-- Craftax / 4090: 1.41x -> 177px -->
+  <text x="36" y="251" fill="#e6edf3" font-size="13.5" font-weight="600">Craftax <tspan fill="#6e7681" font-weight="400">vs 4090</tspan></text>
   <rect x="240" y="236" width="440" height="20" rx="4" fill="#161b22"/>
-  <rect x="240" y="236" width="107" height="20" rx="4" fill="#484f58"/>
-  <text x="784" y="252" text-anchor="end" fill="#8b949e" font-size="18" font-weight="700" class="m">0.85&#xD7;</text>
+  <rect x="240" y="236" width="177" height="20" rx="4" fill="url(#g)"/>
+  <text x="784" y="252" text-anchor="end" fill="#fbbf24" font-size="18" font-weight="800" class="m">1.41&#xD7;</text>
+
+  <!-- PuffeRL 3.0 150k / 5090: 0.85x -> 107px -->
+  <text x="36" y="291" fill="#8b949e" font-size="13.5" font-weight="500">GRU-150k <tspan fill="#484f58" font-weight="400">vs 5090</tspan></text>
+  <rect x="240" y="276" width="440" height="20" rx="4" fill="#161b22"/>
+  <rect x="240" y="276" width="107" height="20" rx="4" fill="#484f58"/>
+  <text x="784" y="292" text-anchor="end" fill="#8b949e" font-size="18" font-weight="700" class="m">0.85&#xD7;</text>
 </svg>

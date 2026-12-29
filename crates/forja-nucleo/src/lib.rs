@@ -7,6 +7,7 @@ pub mod checkpoint;
 pub mod comparacao;
 pub mod morton;
 pub mod motor;
+pub mod ocean;
 pub mod outliers;
 pub mod philox;
 pub mod treino;

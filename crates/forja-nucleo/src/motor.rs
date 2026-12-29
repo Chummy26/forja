@@ -37,8 +37,10 @@ pub const HEADERS_CUDA: &[(&str, &str)] = &[
 pub const FONTE_MEGAKERNEL_REGUA: &str = include_str!("../../../kernels/megakernel_regua.cu");
 /// Fonte do backward TBPTT em Tensor Cores (GRU + Encoder + AC + 4 Previsoras).
 pub const FONTE_TREINO_TBPTT: &str = include_str!("../../../kernels/treino_tbptt.cu");
-/// Fonte do update PPO/GAE/AdamW FP32.
+/// Fonte do update PPO/GAE/V-trace/Muon/AdamW FP32.
 pub const FONTE_PPO_UPDATE: &str = include_str!("../../../kernels/ppo_update.cu");
+/// Fonte do MinGRU Tensor Core + Suíte Ocean GPU (Breakout, CartPole, Squared).
+pub const FONTE_MINGRU_OCEAN: &str = include_str!("../../../kernels/mingru_ocean.cu");
 /// Fonte do solver esparso LIF CSR (`Janelia MaleCNS`).
 pub const FONTE_LIF_CSR: &str = include_str!("../../../kernels/lif_csr.cu");
 /// Fonte do arquétipo A (mundo 2D + Morton).
@@ -66,6 +68,7 @@ pub fn validar_compilacao_kernels_auxiliares(sm: ArquiteturaSm) -> Result<Vec<(S
     let nvrtc = CompiladorNvrtc::carregar()?;
     let fontes = [
         ("ppo_update.cu", FONTE_PPO_UPDATE),
+        ("mingru_ocean.cu", FONTE_MINGRU_OCEAN),
         ("lif_csr.cu", FONTE_LIF_CSR),
         ("mundo_2d.cu", FONTE_MUNDO_2D),
         ("campos_enxame.cu", FONTE_CAMPOS_ENXAME),

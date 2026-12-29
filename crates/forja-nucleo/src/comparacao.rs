@@ -20,6 +20,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::arena::{BlocoVram, Fatiador128};
 use crate::motor::{FONTE_PPO_UPDATE, HEADERS_CUDA};
+use crate::ocean::{AmbienteOcean, ConfigTreinoOcean, TreinadorOceanCuda};
 use crate::philox::{philox4x32_10, u32_para_uniform01};
 
 /// Fonte CUDA das 6 suítes de comparação controlada.
@@ -77,6 +78,7 @@ pub struct RelatorioComparacao {
 pub struct ExecutorComparacaoCuda {
     drv: Arc<DriverCuda>,
     dev: CUdevice,
+    ordinal: i32,
     info: InfoDispositivoCuda,
     stream: CUstream,
     mod_cmp: CUmodule,
@@ -168,6 +170,7 @@ impl ExecutorComparacaoCuda {
         Ok(Self {
             drv,
             dev,
+            ordinal,
             info,
             stream,
             mod_cmp,
@@ -475,9 +478,10 @@ impl ExecutorComparacaoCuda {
         Ok(())
     }
 
-    /// Executa todas as 6 suítes controladas e retorna o relatório completo.
+    /// Executa todas as 7 suítes controladas (incluindo Ocean Breakout GPU 1:1 com MinGRU + Muon + Side-Stream) e retorna o relatório completo.
     pub fn executar_todas(&self) -> Result<RelatorioComparacao> {
         let suites = vec![
+            self.suite_ocean_breakout_mingru()?,
             self.suite_pufferl_150k()?,
             self.suite_craftax_classic_4x512()?,
             self.suite_purejaxrl_minatar()?,
@@ -490,6 +494,46 @@ impl ExecutorComparacaoCuda {
             sm_local: self.info.sm.tag_cuda().to_owned(),
             tflops_pico_local: self.tflops_pico_local(),
             suites,
+        })
+    }
+
+    // ------------------------------------------------------------------------
+    // SUÍTE 0: Ocean Breakout GPU (118->128 -> MinGRU H=128 -> 3+1, Muon + V-trace + Side-Stream dW//dX!)
+    // Benchmark 1:1 real contra PufferLib 3.0/5.0 Breakout (física completa + 128-brick bitset + frameskip=4)!
+    // ------------------------------------------------------------------------
+    fn suite_ocean_breakout_mingru(&self) -> Result<ResultadoSuiteComparacao> {
+        let cfg = ConfigTreinoOcean {
+            ambiente: AmbienteOcean::Breakout,
+            num_envs: 4096,
+            horizonte: 32,
+            hidden: 128,
+            epocas_ppo: 2,
+            ..ConfigTreinoOcean::default()
+        };
+        let (sps_local, tflops, n_params, spill) = TreinadorOceanCuda::benchmark_cuda_graph(self.ordinal, cfg, 6)?;
+        let h = 128.0;
+        let fwd = 2.0 * (128.0 * h + 3.0 * h * h + h * 64.0);
+        let bwd = 2.0 * (2.0 * h * 64.0 + 2.0 * 3.0 * h * h + 128.0 * h);
+        let flops_passo = fwd + 2.0 * (fwd + bwd);
+        let fator = self.fator_para_gpu("RTX 5090", true);
+        let sps_conc = 4_000_000.0; // PufferLib 3.0 Breakout RTX 5090: ~4.0M SPS!
+
+        Ok(ResultadoSuiteComparacao {
+            id: "ocean-breakout".into(),
+            concorrente: "PufferLib Ocean Breakout (128-brick + MinGRU H=128 + Muon, 2 ep)".into(),
+            gpu_concorrente: "RTX 5090".into(),
+            sps_concorrente: sps_conc,
+            tipo_carga: "Breakout GPU real + MinGRU + V-trace + Muon + Side-Stream dW//dX".into(),
+            num_parametros: n_params,
+            flops_por_passo: flops_passo,
+            forja_sps_local: sps_local,
+            forja_tflops_local: tflops,
+            fator_hw_mesma_gpu: fator,
+            forja_sps_mesma_gpu: sps_local * fator,
+            ganho_bruto_x: sps_local / sps_conc,
+            ganho_mesma_gpu_x: (sps_local * fator) / sps_conc,
+            spill_bytes: spill,
+            guarda_limpa: true,
         })
     }
 

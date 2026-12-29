@@ -1,23 +1,22 @@
 # Forja
 
-> Forja is an open-source, zero-Python, GPU-resident massive simulation and reinforcement learning (RL) engine written in Rust 2024 + CUDA C++20/PTX (runtime NVRTC compilation, zero register spilling).
+> Forja is an open-source, zero-Python, zero-cuBLAS, GPU-resident massive simulation and reinforcement learning (RL) engine written in Rust 2024 + CUDA C++20/PTX (runtime NVRTC compilation, zero register spilling).
 
-Forja runs environments, recurrent policies (GRU/LSTM/SSM), trajectories, FP32 GAE, custom Tensor Core TBPTT/PPO backward passes, curiosity ensembles, and FP32 AdamW 100% resident in VRAM inside CUDA Graphs. Measured on a single consumer RTX 3060 (12 GB, 25.5 TFLOP/s), Forja achieves 33.46M steps/s persistent rollout (24.79 TFLOP/s), 462k steps/s on Craftax-Classic 4x512 PPO (16.4 TFLOP/s = 64.3% peak, exceeding published RTX 4090 PureJaxRL throughput), 15.80M steps/s on PureJaxRL MinAtar PPO, 2.55M steps/s on 150k recurrent MLP+GRU PPO+TBPTT, and 2.33M steps/s end-to-end learning with finite-difference verified Tensor Core gradients (cos_global = 1.000000, 0 bytes spill).
+Forja unifies persistent SRAM megakernels, custom Large-M Tensor Core GEMMs with side-stream dW // dX overlap, GRU and MinGRU recurrent cores, Muon (5-step FP32 Newton-Schulz orthogonalized) and AdamW FP32 optimizers, V-trace truncated importance sampling, clipped value loss, continuous Gaussian PPO, Forja Protein Bayesian hyperparameter auto-tuning (Matérn-3/2 GP + Pareto frontier + PufferLib .ini config compatibility), native GPU Ocean environments (Breakout, CartPole, Squared), and zero-copy DLPack VRAM descriptors inside CUDA Graphs. Measured on a single consumer RTX 3060 (12 GB, 25.5 TFLOP/s), Forja achieves 33.46M steps/s persistent rollout (24.79 TFLOP/s), 5.66M steps/s on real 128-brick GPU Ocean Breakout with MinGRU + Muon + V-trace (1.41x faster raw than PufferLib 3.0 on RTX 5090), 462k steps/s on Craftax-Classic 4x512 PPO (16.4 TFLOP/s = 64.3% peak), 15.80M steps/s on PureJaxRL MinAtar PPO, 2.55M steps/s on 150k recurrent MLP+GRU PPO+TBPTT, and dual finite-difference verified Tensor Core GradChecks (cos_global = 1.000000, 0 bytes spill).
 
 ## Core Documentation
 
-- [README.md](README.md): Project overview, headline RTX 3060 benchmark results, copy-paste quickstart, framework comparison matrix, and supported NVIDIA architectures (`sm_75`..`sm_120`).
-- [BENCHMARKS.md](BENCHMARKS.md): Complete reproducible benchmark tables, GradCheck proof, real training learning curve, honest methodology disclosures (analytical L2 estimate, theoretical same-GPU projections vs. measured RTX 3060 numbers, and simplified stepping microbenchmarks separated from matched-FLOP RL suites).
+- [README.md](README.md): Project overview, headline RTX 3060 benchmark results, copy-paste quickstart, PufferLib 5.0 / PureJaxRL / Craftax / Madrona comparison matrix, and supported NVIDIA architectures (`sm_75`..`sm_120`).
+- [BENCHMARKS.md](BENCHMARKS.md): Complete reproducible benchmark tables, dual GradCheck proof (GRU+4MLP and MinGRU+SideStream), real training learning curves, Protein sweep runs, and honest methodology disclosures.
 - [ARQUITETURA.md](ARQUITETURA.md): Detailed workspace layout, Rust↔CUDA C-ABI contract (`Nucleo`, `Algoritmo`, `Experimento`), silicon specialization across Turing/Ampere/Ada/Hopper/Blackwell (`sm_100a` and `sm_120` separate cubins), SRAM/L2 budgets, and quality gates.
 - [LICENSE](LICENSE): Dual MIT OR Apache-2.0 license.
 
 ## Key Source Files
 
 - [kernels/include/gemm_tc.cuh](kernels/include/gemm_tc.cuh): Shared Large-M Tensor Core GEMM primitives (`BM=128, BN=64, BK=32`, L1-cached `uint4`, zero-transpose `dX` via `ldmatrix.m8n8.x2.trans`, `>1000 FLOP/byte` `dW`).
-- [kernels/include/mma_tiles.cuh](kernels/include/mma_tiles.cuh): Zero-bank-conflict XOR-swizzled Tensor Core forward/backward primitives.
-- [kernels/megakernel_regua.cu](kernels/megakernel_regua.cu): Persistent rollout & trajectory recorder megakernel (`0 bytes spill`).
+- [kernels/mingru_ocean.cu](kernels/mingru_ocean.cu): Fused `MinGRU` rollout/scan forward & backward + native GPU Ocean environments (`Breakout` 128-brick bitset, `CartPole` RK4, `Squared`) + FP32 GradCheck evaluator.
+- [kernels/ppo_update.cu](kernels/ppo_update.cu): Strict FP32 V-trace (`puff_advantage`), GAE, 5-step Newton-Schulz Muon optimizer (zero cuBLAS), AdamW FP32, continuous Gaussian PPO + VF clipping, and KL guard.
 - [kernels/treino_tbptt.cu](kernels/treino_tbptt.cu): Tensor Core TBPTT backward kernel (`Encoder + GRU H=64 + Actor/Critic`) + exact FP32 loss evaluator.
-- [kernels/ppo_update.cu](kernels/ppo_update.cu): Strict FP32 GAE, advantage normalization, deterministic gradient reduction, L2 clipping, KL guard, and AdamW.
-- [kernels/comparacao_suites.cu](kernels/comparacao_suites.cu): Controlled RL comparison suites (Craftax-Classic, PureJaxRL MinAtar, PuffeRL 150k) and simplified stepping microbenchmarks.
-- [crates/forja-nucleo/src/treino.rs](crates/forja-nucleo/src/treino.rs): End-to-end GPU PPO+TBPTT+Curiosity trainer, `--gradcheck`, and full-cycle CUDA Graph benchmark.
-- [crates/forja-silicio/src/skus.rs](crates/forja-silicio/src/skus.rs): 23-GPU SKU catalog and cost/throughput planner (`--planejar`).
+- [crates/forja-nucleo/src/ocean.rs](crates/forja-nucleo/src/ocean.rs): End-to-end GPU Ocean + MinGRU + Muon + V-trace + Side-Stream `dW // dX` trainer & `ForjaDlpackView` zero-copy VRAM views.
+- [crates/forja-protein/src/lib.rs](crates/forja-protein/src/lib.rs): Native Rust Bayesian GP hyperparameter auto-tuner (`Matérn-3/2 + Linear`, Cholesky MLL, Pareto pruning, PufferLib `.ini` config parser).
+- [configs/breakout.ini](configs/breakout.ini): PufferLib 5.0-compatible `.ini` config for GPU Breakout + MinGRU + Muon + Protein sweep.

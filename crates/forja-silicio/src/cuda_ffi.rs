@@ -207,6 +207,7 @@ pub struct DriverCuda {
     cuStreamCreate: unsafe extern "C" fn(*mut CUstream, c_uint) -> CUresult,
     cuStreamDestroy_v2: unsafe extern "C" fn(CUstream) -> CUresult,
     cuStreamSynchronize: unsafe extern "C" fn(CUstream) -> CUresult,
+    cuStreamWaitEvent: unsafe extern "C" fn(CUstream, CUevent, c_uint) -> CUresult,
     cuStreamSetAttribute: Option<unsafe extern "C" fn(CUstream, c_int, *const CUstreamAttrValue) -> CUresult>,
     cuEventCreate: unsafe extern "C" fn(*mut CUevent, c_uint) -> CUresult,
     cuEventDestroy_v2: unsafe extern "C" fn(CUevent) -> CUresult,
@@ -297,6 +298,7 @@ impl DriverCuda {
             cuStreamCreate: sym!(b"cuStreamCreate\0"),
             cuStreamDestroy_v2: sym!(b"cuStreamDestroy_v2\0"),
             cuStreamSynchronize: sym!(b"cuStreamSynchronize\0"),
+            cuStreamWaitEvent: sym!(b"cuStreamWaitEvent\0"),
             cuStreamSetAttribute: sym_opt!(b"cuStreamSetAttribute\0"),
             cuEventCreate: sym!(b"cuEventCreate\0"),
             cuEventDestroy_v2: sym!(b"cuEventDestroy_v2\0"),
@@ -717,6 +719,18 @@ impl DriverCuda {
         let mut e: CUevent = ptr::null_mut();
         self.checar(unsafe { (self.cuEventCreate)(&mut e, 0) }, "cuEventCreate")?;
         Ok(e)
+    }
+
+    /// Cria evento CUDA leve sem timing (`CU_EVENT_DISABLE_TIMING = 0x2`) para fork/join entre streams e CUDA Graphs.
+    pub fn criar_evento_sem_timing(&self) -> Result<CUevent> {
+        let mut e: CUevent = ptr::null_mut();
+        self.checar(unsafe { (self.cuEventCreate)(&mut e, 0x2) }, "cuEventCreate(DISABLE_TIMING)")?;
+        Ok(e)
+    }
+
+    /// Faz a `stream` aguardar assincronamente na GPU pelo evento `e` (suportado dentro de captura de CUDA Graph!).
+    pub fn esperar_evento_stream(&self, stream: CUstream, e: CUevent) -> Result<()> {
+        self.checar(unsafe { (self.cuStreamWaitEvent)(stream, e, 0) }, "cuStreamWaitEvent")
     }
 
     /// Destrói evento CUDA.

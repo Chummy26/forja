@@ -2,6 +2,7 @@
 name = "forja-cli"
 version.workspace = true
 edition.workspace = true
+license.workspace = true
 publish.workspace = true
 
 [[bin]]
@@ -16,6 +17,7 @@ forja-algoritmo.workspace = true
 forja-experimento.workspace = true
 forja-gravacao.workspace = true
 forja-nucleo.workspace = true
+forja-protein.workspace = true
 forja-silicio.workspace = true
 serde_json.workspace = true
 

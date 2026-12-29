@@ -232,6 +232,40 @@ pub enum CodigoGuarda {
     ErroAbi = 3,
 }
 
+/// Otimizador de pesos suportado pela Forja (`AdamW` clássico ou `Muon` ortogonalizado via Newton-Schulz).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[repr(u32)]
+pub enum Otimizador {
+    /// AdamW estritamente em FP32 (pesos-mestre + momentos m/v FP32).
+    #[default]
+    AdamW = 0,
+    /// Muon (Nesterov FP32 + ortogonalização Newton-Schulz em 5 passos para matrizes 2D, padrão PufferLib 5.0).
+    Muon = 1,
+}
+
+/// Descritor zero-copy compatível com DLPack / CUDA Device Pointer para interoperabilidade externa (Python/PyTorch/C++).
+///
+/// Permite compartilhar tensores residentes na VRAM (`obs`, `acoes`, `recompensas`, `terminou`, `action_mask`)
+/// sem nenhuma cópia CPU↔GPU, mantendo o núcleo da Forja 100% livre de Python.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[repr(C)]
+pub struct ForjaDlpackView {
+    /// Ponteiro bruto na VRAM (`CUdeviceptr`).
+    pub device_ptr: u64,
+    /// Índice ordinal do dispositivo CUDA.
+    pub device_id: i32,
+    /// Código de tipo: `0 = f32`, `1 = f16`, `2 = bf16`, `3 = u32`, `4 = u8`.
+    pub dtype_code: u32,
+    /// Número de dimensões ativas (`1..=4`).
+    pub ndim: u32,
+    /// Padding de alinhamento.
+    pub _pad: u32,
+    /// Forma do tensor (`shape[0..ndim]`).
+    pub shape: [u64; 4],
+    /// Strides em elementos (`strides[0..ndim]`).
+    pub strides: [u64; 4],
+}
+
 /// Os 4 arquétipos universais de simulação suportados nativamente pela Forja.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[repr(u32)]

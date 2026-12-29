@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 
 use anyhow::{Result, bail, ensure};
 use clap::Parser;
-use forja_abi::{ArquiteturaSm, Experimento, ModoPrecisao, RelatorioDesempenho, regua_historica};
+use forja_abi::{ArquiteturaSm, Experimento, ModoPrecisao, Otimizador, RelatorioDesempenho, regua_historica};
 use forja_experimento::ReguaHistorica;
 use forja_gravacao::simular_e_gravar_cronista;
 use forja_nucleo::checkpoint::{CabecalhoCheckpoint, CheckpointForja};
@@ -12,8 +12,11 @@ use forja_nucleo::comparacao::{ExecutorComparacaoCuda, formatar_tabela_comparaca
 use forja_nucleo::motor::{
     MotorForjaCuda, compilar_megakernel, validar_compilacao_kernels_auxiliares,
 };
+use forja_nucleo::ocean::{AmbienteOcean, ConfigTreinoOcean, TreinadorOceanCuda};
 use forja_nucleo::treino::{ConfigTreinoPpo, RelatorioBenchTreino, TreinadorPpoCuda};
 use forja_nucleo::wgpu_rascunho::inspecionar_wgpu;
+use forja_protein::OtimizadorProtein;
+use forja_protein::config_ini::ConfigIniForja;
 use forja_silicio::autotuner::{CacheAutotune, ChaveAutotune, calcular_env_hash};
 use forja_silicio::planejador::{formatar_tabela_plano, planejar_frota};
 use forja_silicio::resolver_alvo_gpu;
@@ -52,11 +55,35 @@ struct Args {
     #[arg(long)]
     comparar: bool,
 
-    /// Executa treino real ponta-a-ponta (Rollout + GAE + 3 épocas TBPTT/PPO + AdamW) até a recompensa subir de verdade.
+    /// Executa treino real ponta-a-ponta até a recompensa subir de verdade (`--env regua|breakout|cartpole|squared`).
     #[arg(long)]
     treinar: bool,
 
-    /// Quantidade de atualizações PPO no modo `--treinar`.
+    /// Ambiente para `--treinar` / `--sweep`: `regua` (GRU H=64 + 4x Curiosidade), `breakout`, `cartpole` ou `squared` (Ocean GPU + MinGRU).
+    #[arg(long, default_value = "regua")]
+    env: String,
+
+    /// Otimizador para ambientes Ocean/MinGRU: `muon` (Newton-Schulz FP32) ou `adamw`.
+    #[arg(long, default_value = "muon")]
+    opt: String,
+
+    /// Ativa V-trace (`puff_advantage` com `rho_clip`/`c_clip`) no treino.
+    #[arg(long)]
+    vtrace: bool,
+
+    /// Carrega configuração `.ini` compatível com PufferLib 5.0 (ex.: `configs/breakout.ini`).
+    #[arg(long)]
+    config: Option<PathBuf>,
+
+    /// Executa auto-tuning Bayesiano **Protein** (Matérn-3/2 GP + Pareto) sobre corridas reais de treino GPU!
+    #[arg(long)]
+    sweep: bool,
+
+    /// Número de corridas avaliadas pelo `--sweep` (Protein).
+    #[arg(long, default_value_t = 8)]
+    runs: usize,
+
+    /// Quantidade de atualizações PPO no modo `--treinar` / `--sweep`.
     #[arg(long, default_value_t = 120)]
     atualizacoes: u32,
 
@@ -223,7 +250,14 @@ fn main() -> Result<()> {
         (info.versao_driver % 1000) / 10,
     );
 
-    let executar_bench = args.bench || args.verificar || (!args.planejar && !args.treinar && !args.gradcheck && !args.comparar && args.gravar.is_none());
+    let executar_bench = args.bench
+        || args.verificar
+        || (!args.planejar
+            && !args.treinar
+            && !args.sweep
+            && !args.gradcheck
+            && !args.comparar
+            && args.gravar.is_none());
     let mut pps_medido: Option<f64> = None;
 
     if executar_bench {
@@ -352,10 +386,10 @@ fn main() -> Result<()> {
                 ensure!(p.aprovado, "FALHA (b): gate de paridade numérica reprovado para {}", p.modo.nome());
             }
 
-            // (b.2) Verificação matemática de gradientes TBPTT/PPO/Previsoras (Tensor Core vs Diferenças Finitas FP32)
+            // (b.2) Verificação matemática de gradientes TBPTT/PPO/Previsoras + MinGRU Side-Stream (Tensor Core vs FP32 FD)
             let gc = TreinadorPpoCuda::verificar_gradientes_tbptt(args.ordinal)?;
             println!(
-                "  [{}] (b.2) GradCheck TBPTT Tensor Core ({} params): cos_global={:.6} | rel_err={:.4} | max_abs={:.5}",
+                "  [{}] (b.2) GradCheck TBPTT GRU+4MLP ({} params): cos_global={:.6} | rel_err={:.4} | max_abs={:.5}",
                 if gc.aprovado { "OK" } else { "FALHA" },
                 gc.params_testados,
                 gc.cosseno_global,
@@ -366,6 +400,20 @@ fn main() -> Result<()> {
                 println!("         - {comp:<12}: cos={cos_c:.6} | max|dg|={merr:.5}");
             }
             ensure!(gc.aprovado, "FALHA (b.2): verificação de gradientes TBPTT reprovada!");
+
+            let gc_mg = TreinadorOceanCuda::verificar_gradientes_mingru(args.ordinal)?;
+            println!(
+                "  [{}] (b.3) GradCheck MinGRU+SideStream ({} params): cos_global={:.6} | rel_err={:.4} | max_abs={:.5}",
+                if gc_mg.aprovado { "OK" } else { "FALHA" },
+                gc_mg.params_testados,
+                gc_mg.cosseno_global,
+                gc_mg.erro_relativo_medio,
+                gc_mg.max_abs_erro
+            );
+            for (comp, cos_c, merr) in &gc_mg.por_componente {
+                println!("         - {comp:<12}: cos={cos_c:.6} | max|dg|={merr:.5}");
+            }
+            ensure!(gc_mg.aprovado, "FALHA (b.3): verificação de gradientes MinGRU reprovada!");
 
             // (c) Determinismo bit a bit + CoW fork + Checkpoint retomável BLAKE3
             let (det_ok, hash_det) =
@@ -416,14 +464,25 @@ fn main() -> Result<()> {
     if args.gradcheck {
         let gc = TreinadorPpoCuda::verificar_gradientes_tbptt(args.ordinal)?;
         println!(
-            "\n=== FORJA --gradcheck ({} params): cos_global={:.6} | rel_err={:.4} | max_abs={:.5} | [{}] ===",
+            "\n=== FORJA --gradcheck GRU+4MLP ({} params): cos_global={:.6} | rel_err={:.4} | max_abs={:.5} | [{}] ===",
             gc.params_testados, gc.cosseno_global, gc.erro_relativo_medio, gc.max_abs_erro,
             if gc.aprovado { "OK" } else { "FALHA" }
         );
         for (comp, cos_c, merr) in &gc.por_componente {
             println!("  - {comp:<12}: cos={cos_c:.6} | max|dg|={merr:.5}");
         }
-        ensure!(gc.aprovado, "GradCheck reprovado");
+        ensure!(gc.aprovado, "GradCheck GRU+4MLP reprovado");
+
+        let gc_mg = TreinadorOceanCuda::verificar_gradientes_mingru(args.ordinal)?;
+        println!(
+            "\n=== FORJA --gradcheck MinGRU+SideStream ({} params): cos_global={:.6} | rel_err={:.4} | max_abs={:.5} | [{}] ===",
+            gc_mg.params_testados, gc_mg.cosseno_global, gc_mg.erro_relativo_medio, gc_mg.max_abs_erro,
+            if gc_mg.aprovado { "OK" } else { "FALHA" }
+        );
+        for (comp, cos_c, merr) in &gc_mg.por_componente {
+            println!("  - {comp:<12}: cos={cos_c:.6} | max|dg|={merr:.5}");
+        }
+        ensure!(gc_mg.aprovado, "GradCheck MinGRU reprovado");
     }
 
     if args.comparar {
@@ -435,49 +494,193 @@ fn main() -> Result<()> {
         }
     }
 
+    let ini_cfg = match &args.config {
+        Some(p) => Some(ConfigIniForja::carregar(p)?),
+        None => None,
+    };
+    let env_escolhido = ini_cfg
+        .as_ref()
+        .and_then(|c| c.str("base", "env_name"))
+        .filter(|s| *s != "None" && args.env == "regua")
+        .unwrap_or(args.env.as_str())
+        .to_ascii_lowercase();
+    let opt_escolhido = match ini_cfg
+        .as_ref()
+        .and_then(|c| c.str("train", "optimizer"))
+        .unwrap_or(args.opt.as_str())
+        .to_ascii_lowercase()
+        .as_str()
+    {
+        "adamw" | "adam" => Otimizador::AdamW,
+        _ => Otimizador::Muon,
+    };
+
     if args.treinar {
-        let cfg_tr = ConfigTreinoPpo {
-            num_envs: if args.envs > 0 { args.envs } else { 4096 },
-            horizonte: 16,
-            epocas_ppo: 3,
-            previsoras_todas_epocas: false,
-            ..ConfigTreinoPpo::default()
+        let ocean_opt = match env_escolhido.as_str() {
+            "breakout" => Some(AmbienteOcean::Breakout),
+            "cartpole" => Some(AmbienteOcean::CartPole),
+            "squared" => Some(AmbienteOcean::Squared),
+            _ => None,
         };
+        if let Some(amb) = ocean_opt {
+            let mut cfg_oc = ConfigTreinoOcean {
+                ambiente: amb,
+                num_envs: if args.envs > 0 { args.envs } else { ini_cfg.as_ref().and_then(|c| c.u32("vec", "total_agents")).unwrap_or(4096) },
+                horizonte: ini_cfg.as_ref().and_then(|c| c.u32("train", "horizon")).unwrap_or(16),
+                hidden: ini_cfg.as_ref().and_then(|c| c.u32("policy", "hidden_size")).unwrap_or(128),
+                otimizador: opt_escolhido,
+                vtrace: args.vtrace || ini_cfg.as_ref().and_then(|c| c.bool("train", "vtrace")).unwrap_or(true),
+                ..ConfigTreinoOcean::default()
+            };
+            if let Some(c) = &ini_cfg {
+                if let Some(v) = c.f64("train", "learning_rate") { cfg_oc.lr = v as f32; }
+                if let Some(v) = c.f64("train", "ent_coef") { cfg_oc.ent_coef = v as f32; }
+                if let Some(v) = c.f64("train", "clip_coef") { cfg_oc.clip_eps = v as f32; }
+                if let Some(v) = c.f64("train", "vf_clip_coef") { cfg_oc.vf_clip_eps = v as f32; }
+                if let Some(v) = c.f64("train", "gamma") { cfg_oc.gamma = v as f32; }
+                if let Some(v) = c.f64("train", "gae_lambda") { cfg_oc.gae_lambda = v as f32; }
+                if let Some(v) = c.f64("train", "momentum") { cfg_oc.muon_momentum = v as f32; }
+                if let Some(v) = c.bool("train", "anneal_lr") { cfg_oc.anneal_lr = v; }
+                if let Some(v) = c.bool("train", "anneal_ent_coef") { cfg_oc.anneal_ent = v; }
+            }
+            if cfg_oc.otimizador == Otimizador::AdamW && cfg_oc.lr > 0.005 && ini_cfg.is_none() {
+                cfg_oc.lr = 2.0e-3;
+            }
+            println!(
+                "\n=== FORJA --treinar OCEAN [{}] (MinGRU H={} | {:?} | V-trace={} | {} upds x {} envs x T={}) ===",
+                amb.nome(), cfg_oc.hidden, cfg_oc.otimizador, cfg_oc.vtrace, args.atualizacoes, cfg_oc.num_envs, cfg_oc.horizonte
+            );
+            let rel = TreinadorOceanCuda::treinar_ocean(args.ordinal, cfg_oc, args.atualizacoes, 73)?;
+            let passo_log = (rel.historico.len() / 12).max(1);
+            for (idx, m) in rel.historico.iter().enumerate() {
+                if idx == 0 || (idx + 1).is_multiple_of(passo_log) || idx + 1 == rel.historico.len() {
+                    println!(
+                        "  upd {:>3} | {:>6.2}M passos | {:>5.2}M/s | rew={:>+7.4} | clip={:.3} | loss_v={:.4} | ent={:.3} | kl={:.5} | |g|={:.3}",
+                        m.atualizacao, m.passos_totais as f64 / 1e6, m.passos_por_segundo / 1e6,
+                        m.recompensa_media_passo, m.mse_curiosidade, m.loss_v, m.entropia, m.kl_media, m.grad_norm
+                    );
+                }
+            }
+            println!(
+                "  RESUMO OCEAN [{}]: recompensa {:+.4} -> {:+.4} (ganho {:+.4}) | {:.2}M passos em {:.2} s ({:.2}M passos/s) | [{}]",
+                amb.nome(), rel.recompensa_inicial, rel.recompensa_final, rel.ganho_recompensa,
+                rel.passos_totais as f64 / 1e6, rel.segundos_totais, rel.sps_medio / 1e6,
+                if rel.aprendeu { "APRENDEU DE VERDADE" } else { "CONVERGÊNCIA INSUFICIENTE" }
+            );
+            ensure!(rel.aprendeu, "treino Ocean não atingiu ganho positivo de recompensa!");
+        } else {
+            let mut cfg_tr = ConfigTreinoPpo {
+                num_envs: if args.envs > 0 { args.envs } else { 4096 },
+                horizonte: 16,
+                epocas_ppo: 3,
+                previsoras_todas_epocas: false,
+                ..ConfigTreinoPpo::default()
+            };
+            if let Some(c) = &ini_cfg {
+                if let Some(v) = c.f64("train", "learning_rate") { cfg_tr.lr = v as f32; }
+                if let Some(v) = c.f64("train", "ent_coef") { cfg_tr.coef_entropia = v as f32; }
+                if let Some(v) = c.f64("train", "clip_coef") { cfg_tr.clip_eps = v as f32; }
+                if let Some(v) = c.f64("train", "vf_coef") { cfg_tr.coef_valor = v as f32; }
+                if let Some(v) = c.f64("train", "gamma") { cfg_tr.gamma = v as f32; }
+                if let Some(v) = c.f64("train", "gae_lambda") { cfg_tr.gae_lambda = v as f32; }
+            }
+            println!(
+                "\n=== FORJA --treinar (PPO + TBPTT GRU H=64 + 4 Previsoras | {} atualizações x {} envs x T={}) ===",
+                args.atualizacoes, cfg_tr.num_envs, cfg_tr.horizonte
+            );
+            let rel = TreinadorPpoCuda::treinar_ate_aprender(args.ordinal, cfg_tr, args.atualizacoes, 2026)?;
+            let passo_log = (rel.historico.len() / 12).max(1);
+            for (idx, m) in rel.historico.iter().enumerate() {
+                if idx == 0 || (idx + 1).is_multiple_of(passo_log) || idx + 1 == rel.historico.len() {
+                    println!(
+                        "  upd {:>3} | {:>6.2}M passos | {:>5.2}M/s | rew={:>+7.4} | cur_mse={:.5} | loss_v={:.4} | ent={:.3} | kl={:.5} | |g|={:.3}",
+                        m.atualizacao, m.passos_totais as f64 / 1e6, m.passos_por_segundo / 1e6,
+                        m.recompensa_media_passo, m.mse_curiosidade, m.loss_v, m.entropia, m.kl_media, m.grad_norm
+                    );
+                }
+            }
+            println!(
+                "  RESUMO: recompensa {:+.4} -> {:+.4} (ganho {:+.4}) | curiosidade MSE {:.5} -> {:.5} | {:.2}M passos em {:.2} s ({:.2}M passos/s) | [{}]",
+                rel.recompensa_inicial, rel.recompensa_final, rel.ganho_recompensa,
+                rel.mse_cur_inicial, rel.mse_cur_final, rel.passos_totais as f64 / 1e6,
+                rel.segundos_totais, rel.sps_medio / 1e6,
+                if rel.aprendeu { "APRENDEU DE VERDADE" } else { "CONVERGÊNCIA INSUFICIENTE" }
+            );
+            ensure!(rel.aprendeu, "treino não atingiu ganho mínimo de aprendizado real!");
+        }
+    }
+
+    if args.sweep {
+        let espacos = ini_cfg
+            .as_ref()
+            .map(ConfigIniForja::extrair_espaco_sweep)
+            .filter(|v| !v.is_empty())
+            .unwrap_or_else(OtimizadorProtein::espaco_padrao_forja);
+        let mut protein = OtimizadorProtein::novo(espacos, true, 2026);
+        let upds_run = args.atualizacoes.clamp(20, 60);
         println!(
-            "\n=== FORJA --treinar (PPO + TBPTT GRU H=64 + 4 Previsoras | {} atualizações x {} envs x T={}) ===",
-            args.atualizacoes, cfg_tr.num_envs, cfg_tr.horizonte
+            "\n=== FORJA --sweep PROTEIN (Matérn-3/2 GP + Pareto | env={} | {} corridas x {} upds) ===",
+            env_escolhido, args.runs, upds_run
         );
-        let rel = TreinadorPpoCuda::treinar_ate_aprender(args.ordinal, cfg_tr, args.atualizacoes, 2026)?;
-        let passo_log = (rel.historico.len() / 12).max(1);
-        for (idx, m) in rel.historico.iter().enumerate() {
-            if idx == 0 || (idx + 1).is_multiple_of(passo_log) || idx + 1 == rel.historico.len() {
-                println!(
-                    "  upd {:>3} | {:>6.2}M passos | {:>5.2}M/s | rew={:>+7.4} | cur_mse={:.5} | loss_v={:.4} | ent={:.3} | kl={:.5} | |g|={:.3}",
-                    m.atualizacao,
-                    m.passos_totais as f64 / 1e6,
-                    m.passos_por_segundo / 1e6,
-                    m.recompensa_media_passo,
-                    m.mse_curiosidade,
-                    m.loss_v,
-                    m.entropia,
-                    m.kl_media,
-                    m.grad_norm
-                );
+        for r in 0..args.runs {
+            let sug = protein.sugerir();
+            let t0 = std::time::Instant::now();
+            let res_score = match env_escolhido.as_str() {
+                "breakout" | "cartpole" | "squared" => {
+                    let amb = match env_escolhido.as_str() {
+                        "breakout" => AmbienteOcean::Breakout,
+                        "cartpole" => AmbienteOcean::CartPole,
+                        _ => AmbienteOcean::Squared,
+                    };
+                    let mut cfg_oc = ConfigTreinoOcean { ambiente: amb, otimizador: opt_escolhido, ..ConfigTreinoOcean::default() };
+                    if let Some(&v) = sug.params.get("train.learning_rate") { cfg_oc.lr = v as f32; }
+                    if let Some(&v) = sug.params.get("train.ent_coef") { cfg_oc.ent_coef = v as f32; }
+                    if let Some(&v) = sug.params.get("train.clip_coef") { cfg_oc.clip_eps = v as f32; }
+                    if let Some(&v) = sug.params.get("train.gamma") { cfg_oc.gamma = v as f32; }
+                    if let Some(&v) = sug.params.get("train.gae_lambda") { cfg_oc.gae_lambda = v as f32; }
+                    if let Some(&v) = sug.params.get("train.momentum") { cfg_oc.muon_momentum = v as f32; }
+                    TreinadorOceanCuda::treinar_ocean(args.ordinal, cfg_oc, upds_run, 1000 + r as u64)
+                        .map(|rep| (f64::from(rep.recompensa_final), rep.sps_medio))
+                }
+                _ => {
+                    let mut cfg_tr = ConfigTreinoPpo { previsoras_todas_epocas: false, ..ConfigTreinoPpo::default() };
+                    if let Some(&v) = sug.params.get("train.learning_rate") { cfg_tr.lr = v as f32; }
+                    if let Some(&v) = sug.params.get("train.ent_coef") { cfg_tr.coef_entropia = v as f32; }
+                    if let Some(&v) = sug.params.get("train.clip_coef") { cfg_tr.clip_eps = v as f32; }
+                    if let Some(&v) = sug.params.get("train.vf_coef") { cfg_tr.coef_valor = v as f32; }
+                    if let Some(&v) = sug.params.get("train.gamma") { cfg_tr.gamma = v as f32; }
+                    if let Some(&v) = sug.params.get("train.gae_lambda") { cfg_tr.gae_lambda = v as f32; }
+                    TreinadorPpoCuda::treinar_ate_aprender(args.ordinal, cfg_tr, upds_run, 1000 + r as u64)
+                        .map(|rep| (f64::from(rep.recompensa_final), rep.sps_medio))
+                }
+            };
+            let custo_s = t0.elapsed().as_secs_f64();
+            match res_score {
+                Ok((score, sps)) => {
+                    let lr_show = sug.params.get("train.learning_rate").copied().unwrap_or(0.0);
+                    let ent_show = sug.params.get("train.ent_coef").copied().unwrap_or(0.0);
+                    println!(
+                        "  run {:>2}/{} [{}] | score={:>+7.4} | {:.2}M/s | {:.2}s | lr={:.5} ent={:.4}",
+                        r + 1, args.runs, sug.origem, score, sps / 1e6, custo_s, lr_show, ent_show
+                    );
+                    protein.observar(sug.params, score, custo_s, false);
+                }
+                Err(e) => {
+                    println!("  run {:>2}/{} [{}] | FALHOU ({e})", r + 1, args.runs, sug.origem);
+                    protein.observar(sug.params, f64::NEG_INFINITY, custo_s, true);
+                }
             }
         }
-        println!(
-            "  RESUMO: recompensa {:+.4} -> {:+.4} (ganho {:+.4}) | curiosidade MSE {:.5} -> {:.5} | {:.2}M passos em {:.2} s ({:.2}M passos/s) | [{}]",
-            rel.recompensa_inicial,
-            rel.recompensa_final,
-            rel.ganho_recompensa,
-            rel.mse_cur_inicial,
-            rel.mse_cur_final,
-            rel.passos_totais as f64 / 1e6,
-            rel.segundos_totais,
-            rel.sps_medio / 1e6,
-            if rel.aprendeu { "APRENDEU DE VERDADE" } else { "CONVERGÊNCIA INSUFICIENTE" }
-        );
-        ensure!(rel.aprendeu, "treino não atingiu ganho mínimo de aprendizado real!");
+        if let Some(best) = protein.melhor() {
+            println!(
+                "  MELHOR PROTEIN (rodada {} | {} pontos Pareto): score={:+.4} em {:.2}s -> {:?}",
+                best.rodada,
+                protein.fronteira_pareto().len(),
+                best.score,
+                best.custo_s,
+                best.params
+            );
+        }
     }
 
     if let Some(pasta) = &args.gravar

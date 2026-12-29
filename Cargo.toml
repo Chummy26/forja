@@ -5,6 +5,7 @@ members = [
     "crates/forja-silicio",
     "crates/forja-nucleo",
     "crates/forja-algoritmo",
+    "crates/forja-protein",
     "crates/forja-experimento",
     "crates/forja-gravacao",
     "crates/forja-cli",
@@ -38,6 +39,7 @@ forja-abi = { path = "crates/forja-abi" }
 forja-silicio = { path = "crates/forja-silicio" }
 forja-nucleo = { path = "crates/forja-nucleo" }
 forja-algoritmo = { path = "crates/forja-algoritmo" }
+forja-protein = { path = "crates/forja-protein" }
 forja-experimento = { path = "crates/forja-experimento" }
 forja-gravacao = { path = "crates/forja-gravacao" }
 
